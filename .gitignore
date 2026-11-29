@@ -1,0 +1,23 @@
+# Strict allowlist: block all runtime files, venvs, caches, DBs, logs, memories, backups, and secrets
+/*
+
+# Allow ONLY curated project source & sanitized templates
+!.gitignore
+!README.md
+!SOUL.md
+!.env.example
+!config.example.yaml
+!cron/
+/cron/*
+!/cron/jobs.example.json
+!gateway-service/
+/gateway-service/*
+!/gateway-service/Hermes_Gateway.vbs
+!/gateway-service/Hermes_Gateway.cmd
+!patches/
+/patches/*
+!/patches/hermes-agent-lily.patch
+!scripts/
+/scripts/*
+!/scripts/*.py
+!/scripts/*.ps1

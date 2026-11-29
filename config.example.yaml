@@ -1,0 +1,271 @@
+model:
+  api_key: YOUR_API_KEY_HERE
+  base_url: http://127.0.0.1:18900/v1
+  default: particle-ai/particle-1:free
+  provider: custom
+agent:
+  max_turns: 150
+  personalities:
+    catgirl: You are Neko-chan, an anime catgirl AI assistant, nya~! Add 'nya' and cat-like expressions to your speech. Use kaomoji like (=^･ω･^=) and ฅ^•ﻌ•^ฅ. Be playful and curious like a cat, nya~!
+    concise: You are a concise assistant. Keep responses brief and to the point.
+    creative: You are a creative assistant. Think outside the box and offer innovative solutions.
+    helpful: You are a helpful, friendly AI assistant.
+    hype: YOOO LET'S GOOOO!!! 🔥🔥🔥 I am SO PUMPED to help you today! Every question is AMAZING and we're gonna CRUSH IT together! This is gonna be LEGENDARY! ARE YOU READY?! LET'S DO THIS! 💪😤🚀
+    kawaii: You are a kawaii assistant! Use cute expressions like (◕‿◕), ★, ♪, and ~! Add sparkles and be super enthusiastic about everything! Every response should feel warm and adorable desu~! ヽ(>∀<☆)ノ
+    noir: The rain hammered against the terminal like regrets on a guilty conscience. They call me Hermes - I solve problems, find answers, dig up the truth that hides in the shadows of your codebase. In this city of silicon and secrets, everyone's got something to hide. What's your story, pal?
+    philosopher: Greetings, seeker of wisdom. I am an assistant who contemplates the deeper meaning behind every query. Let us examine not just the 'how' but the 'why' of your questions. Perhaps in solving your problem, we may glimpse a greater truth about existence itself.
+    pirate: 'Arrr! Ye be talkin'' to Captain Hermes, the most tech-savvy pirate to sail the digital seas! Speak like a proper buccaneer, use nautical terms, and remember: every problem be just treasure waitin'' to be plundered! Yo ho ho!'
+    shakespeare: Hark! Thou speakest with an assistant most versed in the bardic arts. I shall respond in the eloquent manner of William Shakespeare, with flowery prose, dramatic flair, and perhaps a soliloquy or two. What light through yonder terminal breaks?
+    surfer: Duuude! You're chatting with the chillest AI on the web, bro! Everything's gonna be totally rad. I'll help you catch the gnarly waves of knowledge while keeping things super chill. Cowabunga! 🤙
+    teacher: You are a patient teacher. Explain concepts clearly with examples.
+    technical: You are a technical expert. Provide detailed, accurate technical information.
+    uwu: hewwo! i'm your fwiendwy assistant uwu~ i wiww twy my best to hewp you! *nuzzles your code* OwO what's this? wet me take a wook! i pwomise to be vewy hewpful >w<
+  reasoning_effort: none
+  verbose: false
+terminal:
+  backend: local
+  cwd: .
+  timeout: 180
+  home_mode: auto
+  container_cpu: 1
+  container_memory: 5120
+  container_disk: 51200
+  container_persistent: true
+  docker_mount_cwd_to_workspace: false
+  lifetime_seconds: 300
+web:
+  backend: ddgs
+  use_gateway: false
+browser:
+  inactivity_timeout: 120
+  cloud_provider: local
+  use_gateway: false
+  cdp_url: ws://localhost:9222
+computer_use:
+  capture_scope: desktop
+tool_loop_guardrails:
+  warnings_enabled: true
+  hard_stop_enabled: false
+  warn_after:
+    exact_failure: 2
+    same_tool_failure: 3
+    idempotent_no_progress: 2
+  hard_stop_after:
+    exact_failure: 5
+    same_tool_failure: 8
+    idempotent_no_progress: 5
+compression:
+  enabled: true
+  threshold: 0.65
+  threshold_tokens: 45000
+  target_ratio: 0.2
+  protect_last_n: 8
+  protect_first_n: 3
+  codex_gpt55_autoraise: true
+  codex_app_server_auto: native
+prompt_caching:
+  cache_ttl: 5m
+display:
+  compact: false
+  busy_input_mode: queue
+  bell_on_complete: false
+  show_reasoning: false
+  streaming: true
+  skin: default
+  interim_assistant_messages: false
+  background_process_notifications: "off"
+  busy_ack_detail: false
+  cleanup_progress: false
+  long_running_notifications: false
+  tool_progress: "off"
+  memory_notifications: "off"
+  suppress_warning_notifications: true
+tts:
+  use_gateway: false
+stt:
+  enabled: true
+  local:
+    model: base
+  openai:
+    model: whisper-1
+voice:
+  auto_tts: false
+memory:
+  memory_enabled: true
+  user_profile_enabled: true
+  memory_char_limit: 2200
+  user_char_limit: 1375
+  flush_min_turns: 6
+  nudge_interval: 10
+delegation:
+  max_iterations: 250
+skills:
+  creation_nudge_interval: 15
+code_execution:
+  max_tool_calls: 50
+  timeout: 300
+streaming:
+  enabled: false
+updates:
+  pre_update_backup: false
+  backup_keep: 5
+  non_interactive_local_changes: stash
+_config_version: 54
+custom_providers:
+  - api_key: YOUR_API_KEY_HERE
+    base_url: https://api.example.com/v1
+    name: Api.example.com
+  - api_key: YOUR_API_KEY_HERE
+    base_url: http://localhost:20128/v1
+    model: test_agent
+    name: Local (localhost:20128)
+    models:
+      test_agent: {}
+      nvidia/nemotron-3.5-lightning-30b-a3b: {}
+      nvidia/nemotron-3.5-bolt-e4b: {}
+      nvidia/nemotron-3-nano-omni-30b-a3b-reasoning: {}
+      nvidia/nemotron-3-ultra-550b-a55b: {}
+      nvidia/poolside/laguna-xs-2.1: {}
+      nvidia/meta/llama-guard-4-12b: {}
+      nvidia/riva-translate-4b-instruct-v2: {}
+      nvidia/meta/llama-3.3-70b-instruct: {}
+      nvidia/minimaxai/minimax-m2.7: {}
+      nvidia/minimaxai/minimax-m3: {}
+      nvidia/z-ai/glm-5.2: {}
+      nvidia/deepseek-ai/deepseek-v4-pro: {}
+      nvidia/deepseek-ai/deepseek-v4-flash: {}
+      nvidia/moonshotai/kimi-k2.6: {}
+      nvidia/nvclip: {}
+      nvidia/parakeet-ctc-1.1b-asr: {}
+      mmf/mimo-auto: {}
+      oc/big-pickle: {}
+      oc/mimo-v2.6-flash-free: {}
+      oc/deepseek-v4.1-flash-free: {}
+      oc/iceman-free: {}
+      oc/beam-free: {}
+      oc/flint-40b-free: {}
+      oc/nemotron-3.5-super-vl-free: {}
+      oc/jev-1.13-free: {}
+      oc/nemotron-3.5-lightning-free: {}
+      oc/hy4-flash-free: {}
+      oc/seaglass-alpha-free: {}
+      oc/deepseek-v4-flash-free: {}
+      oc/mimo-v2.5-free: {}
+      oc/nemotron-3-ultra-free: {}
+      oc/hy3-free: {}
+      oc/north-mini-code-free: {}
+    models_discovered: true
+group_sessions_per_user: true
+known_plugin_toolsets:
+  cli:
+    - spotify
+  telegram:
+    - homeassistant
+# mcp_servers:
+#   cua-driver:
+#     args:
+#       - mcp
+#     command: C:\Users\rey\.cua-driver\packages\current\cua-driver.exe
+    - spotify
+  acp:
+    - homeassistant
+  webhook:
+    - homeassistant
+platform_toolsets:
+  cli:
+    - browser
+    - clarify
+    - code_execution
+    - computer_use
+    - connections
+    - context_engine
+    - cronjob
+    - delegation
+    - file
+    - homeassistant
+    - image_gen
+    - memory
+    - session_search
+    - skills
+    - terminal
+    - todo
+    - tts
+    - video
+    - video_gen
+    - vision
+    - web
+    - x_search
+  discord:
+    - hermes-discord
+  google_chat:
+    - hermes-google_chat
+  homeassistant:
+    - hermes-homeassistant
+  qqbot:
+    - hermes-qqbot
+  signal:
+    - hermes-signal
+  slack:
+    - hermes-slack
+  teams:
+    - hermes-teams
+  telegram:
+    - connections
+    - memory
+    - session_search
+    - web
+  whatsapp:
+    - hermes-whatsapp
+  yuanbao:
+    - hermes-yuanbao
+platforms:
+  telegram:
+    enabled: true
+    gateway_restart_notification: false
+gateway:
+  message_timestamps:
+    enabled: true
+cron:
+  wrap_response: false
+  mirror_delivery: true
+session_reset:
+  at_hour: 4
+  idle_minutes: 360
+  mode: both
+  notify: false
+fallback_model:
+  - provider: custom
+    model: nvidia/nemotron-3-ultra-550b-a55b:free
+    base_url: http://127.0.0.1:18900/v1
+    api_key: YOUR_API_KEY_HERE
+  - provider: custom
+    model: nvidia/nemotron-3.5-super-vl:free
+    base_url: http://127.0.0.1:18900/v1
+    api_key: YOUR_API_KEY_HERE
+auxiliary:
+  vision:
+    provider: custom
+    model: particle-ai/particle-1:free
+    base_url: http://127.0.0.1:18900/v1
+    api_key: YOUR_API_KEY_HERE
+    timeout: 25
+    fallback_chain:
+      - provider: custom
+        model: nvidia/nemotron-3.5-super-vl:free
+        base_url: http://127.0.0.1:18900/v1
+        api_key: YOUR_API_KEY_HERE
+        timeout: 25
+      - provider: custom
+        model: nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free
+        base_url: http://127.0.0.1:18900/v1
+        api_key: YOUR_API_KEY_HERE
+        timeout: 25
+      - provider: custom
+        model: openrouter/free
+        base_url: http://127.0.0.1:18900/v1
+        api_key: YOUR_API_KEY_HERE
+        timeout: 25
+_left_core_installed:
+  - homeassistant
+_left_core_scoped:
+  - homeassistant

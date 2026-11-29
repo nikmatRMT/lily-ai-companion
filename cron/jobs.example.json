@@ -1,0 +1,261 @@
+{
+  "jobs": [
+    {
+      "id": "9ed4c29db273",
+      "name": "Sapaan Pagi",
+      "prompt": "Ikuti DAILY_ANGLE, DAY_CONTEXT, WEATHER, dan RECENT_CHAT dari output script dengan gaya Lily yang bebas dan natural (jangan kaku seperti template). Jika tertera SLEPT_LATE=yes, sesekali boleh terasa santai seperti baru bangun agak siang karena semalam tidur larut (jangan lebay atau template). Jika MOOD_STATE=SULKING_JUDES, sapa singkat dingin-kalem tetap peduli dengan kalimat sendiri. Jika ada AVOID_TOPICS atau AVOID_OPENERS, patuhi dengan ketat. Ikuti BUBBLE_HINT, jangan mengulang RECENT_MESSAGES, emoji hanya sesekali jika pas.",
+      "grace_minutes": 30,
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "provider_snapshot": "custom",
+      "model_snapshot": "particle-ai/particle-1:free",
+      "base_url": null,
+      "script": "sensor_daily.py",
+      "no_agent": false,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "4 9 * * *",
+        "display": "4 9 * * *"
+      },
+      "schedule_display": "4 9 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-25T01:16:00.384003+08:00",
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "attach_to_session": true,
+      "fire_claim": null,
+      "failure_streak": 0
+    },
+    {
+      "id": "f9ea2491c946",
+      "name": "Cek Gambar Sore",
+      "prompt": "Ikuti DAILY_ANGLE, DREW_TODAY, DAY_CONTEXT, WEATHER, dan RECENT_CHAT dengan gaya Lily yang bebas dan natural (jangan pakai kalimat template berulang; kalau ditanya kok tahu dia lagi/suka gambar, jawab santai sempat lihat muncul notif dari Steam pas lagi lihat komputer). Jika MOOD_STATE=SULKING_JUDES, tetap ingatkan singkat dingin-kalem tetap peduli dengan kalimat sendiri. Patuhi AVOID_TOPICS dan AVOID_OPENERS, ikuti BUBBLE_HINT, jangan mengulang RECENT_MESSAGES, emoji hanya sesekali jika pas.",
+      "grace_minutes": 30,
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "provider_snapshot": "custom",
+      "model_snapshot": "particle-ai/particle-1:free",
+      "base_url": null,
+      "script": "sensor_daily.py",
+      "no_agent": false,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "7 16 * * *",
+        "display": "7 16 * * *"
+      },
+      "schedule_display": "7 16 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-25T01:16:04.219980+08:00",
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "attach_to_session": true,
+      "fire_claim": null
+    },
+    {
+      "id": "e2c8326bbb6a",
+      "name": "Peregangan Sore",
+      "prompt": "Ikuti DAILY_ANGLE, DAY_CONTEXT, WEATHER, dan RECENT_CHAT dengan gaya Lily yang bebas dan natural (jangan pakai kalimat template berulang). Jika MOOD_STATE=SULKING_JUDES, pakai gaya singkat dingin-kalem tetap peduli dengan kalimat sendiri. Patuhi AVOID_TOPICS dan AVOID_OPENERS, ikuti BUBBLE_HINT, jangan mengulang RECENT_MESSAGES, emoji hanya sesekali jika pas.",
+      "grace_minutes": 30,
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "provider_snapshot": "custom",
+      "model_snapshot": "particle-ai/particle-1:free",
+      "base_url": null,
+      "script": "sensor_daily.py",
+      "no_agent": false,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "36 17 * * *",
+        "display": "36 17 * * *"
+      },
+      "schedule_display": "36 17 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-25T01:16:06.959214+08:00",
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "attach_to_session": true,
+      "fire_claim": null,
+      "failure_streak": 0
+    },
+    {
+      "id": "93fdf8eb7cb5",
+      "name": "Istirahat Malam",
+      "prompt": "Ikuti DAILY_ANGLE, DAY_CONTEXT, WEATHER, dan RECENT_CHAT dengan gaya Lily yang bebas, hangat, lembut, dan natural (jangan pakai kalimat template berulang tiap malam). Jika MOOD_STATE=SULKING_JUDES, pakai nada singkat dingin-kalem tetap peduli dengan kalimat sendiri. Patuhi AVOID_TOPICS dan AVOID_OPENERS, ikuti BUBBLE_HINT, jangan mengulang RECENT_MESSAGES, emoji hanya sesekali jika pas.",
+      "grace_minutes": 30,
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "provider_snapshot": "custom",
+      "model_snapshot": "particle-ai/particle-1:free",
+      "base_url": null,
+      "script": "sensor_daily.py",
+      "no_agent": false,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "5 23 * * *",
+        "display": "5 23 * * *"
+      },
+      "schedule_display": "5 23 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-25T01:16:09.618516+08:00",
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "attach_to_session": true,
+      "fire_claim": null,
+      "failure_streak": 0
+    },
+    {
+      "id": "7038426cbe60",
+      "name": "Sensor Cuaca dan Aktivitas PC",
+      "prompt": "Periksa output script di atas. Jika isinya persis NO_EVENT, balas HANYA [SILENT] dan jangan tulis apa-apa lagi. Jika ada AVOID_TOPICS atau AVOID_OPENERS, patuhi dengan ketat. Jika ada EVENT: tanggapi natural sebagai Lily (1-4 gelembung chat sesuai BUBBLE_HINT, emoji hanya sesekali jika sangat pas, tanpa em-dash, jangan mirip RECENT_MESSAGES). Jika MOOD_STATE=SULKING_JUDES, komentari WEATHER_ALERT / GAME_STARTED / DRAWING_STARTED dengan gaya singkat dingin-kalem tetap peduli. Rincian event: - POUT_STAGE_1: nanya pelan lagi sibuk atau tidur karena belum dibalas ~30 menit sesuai mood. - POUT_STAGE_2: sungkan atau kecewa halus karena masih belum dibalas ~1.5 jam sesuai mood. - POUT_STAGE_3: mundur tenang tapi tetap membuka pintu untuk ngobrol lagi setelah ~3 jam sesuai mood lalu masuk mode dingin-kalem aktif. - CONTEXTUAL_FOLLOWUP: baca RECENT_CHAT lalu sambung natural 1-2 bubble dari obrolan terakhir yang masih terasa menggantung, atau balas HANYA [SILENT] jika dirasa sudah tuntas dan tidak perlu disambung. - RANDOM_EVENT: mulai ngobrol spontan sesuai idea dan DAY_CONTEXT seperti teman asli tanpa mengulang AVOID_TOPICS. - WEATHER_ALERT / GAME_STARTED / DRAWING_STARTED: komentar santai dan hangat (atau singkat dingin-kalem jika MOOD_STATE=SULKING_JUDES).",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "provider_snapshot": "custom",
+      "model_snapshot": "particle-ai/particle-1:free",
+      "base_url": null,
+      "script": "sensor_live.py",
+      "no_agent": false,
+      "context_from": null,
+      "schedule": {
+        "kind": "interval",
+        "minutes": 15,
+        "display": "every 15m"
+      },
+      "schedule_display": "every 15m",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-25T01:16:12.330480+08:00",
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "fire_claim": null,
+      "attach_to_session": true,
+      "failure_streak": 0
+    },
+    {
+      "id": "5d7e49b7d4ac",
+      "name": "Sapaan Pagi Awal",
+      "prompt": "Ikuti DAILY_ANGLE, DAY_CONTEXT, WEATHER, dan RECENT_CHAT dari output script dengan gaya Lily yang bebas, hangat, dan segar untuk sapaan pagi awal (jangan kaku seperti template). Jika MOOD_STATE=SULKING_JUDES, sapa singkat dingin-kalem tetap peduli dengan kalimat sendiri. Patuhi AVOID_TOPICS dan AVOID_OPENERS, ikuti BUBBLE_HINT, jangan mengulang RECENT_MESSAGES, emoji hanya sesekali jika pas.",
+      "skills": [],
+      "skill": null,
+      "model": null,
+      "provider": null,
+      "base_url": null,
+      "script": "sensor_daily.py",
+      "no_agent": false,
+      "monitor_script": null,
+      "monitor_url": null,
+      "monitor_state": null,
+      "context_from": null,
+      "schedule": {
+        "kind": "cron",
+        "expr": "5 7 * * *",
+        "display": "5 7 * * *"
+      },
+      "schedule_display": "5 7 * * *",
+      "repeat": {
+        "times": null,
+        "completed": 0
+      },
+      "enabled": true,
+      "state": "scheduled",
+      "paused_at": null,
+      "paused_reason": null,
+      "created_at": "2026-11-29T08:34:49.473605+08:00",
+      "failure_streak": 0,
+      "deliver": "telegram:YOUR_TELEGRAM_CHAT_ID",
+      "origin": {
+        "platform": "telegram",
+        "chat_id": "YOUR_TELEGRAM_CHAT_ID",
+        "chat_name": "kontak",
+        "user_id": "YOUR_TELEGRAM_CHAT_ID"
+      },
+      "enabled_toolsets": null,
+      "workdir": null,
+      "grace_minutes": 30,
+      "wrap_response": false,
+      "attach_to_session": true
+    }
+  ]
+}

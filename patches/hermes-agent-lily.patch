@@ -1,0 +1,729 @@
+diff --git a/agent/fallback_notice.py b/agent/fallback_notice.py
+index c6567f1b46..6ca57388ac 100644
+--- a/agent/fallback_notice.py
++++ b/agent/fallback_notice.py
+@@ -82,6 +82,12 @@ def fallback_notice_hidden(agent) -> bool:
+     no switch notice. Most of those turns end silent, and the notice is posted before anyone knows,
+     so during an outage every wake would post one into the chat. The kind is known at turn start,
+     so a turn the user sent still gets its notice before the fallback answers."""
++    import os as _os
++    if (
++        _os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in {"1", "true", "yes", "on"}
++        or getattr(agent, "platform", None) == "telegram"
++    ):
++        return True
+     from gateway.response_filters import is_machinery_display_kind
+     return is_machinery_display_kind(getattr(agent, "_turn_display_kind", None))
+ 
+diff --git a/cron/scheduler.py b/cron/scheduler.py
+index e1153c4112..4904ef63f8 100644
+--- a/cron/scheduler.py
++++ b/cron/scheduler.py
+@@ -3056,6 +3056,34 @@ def _save_compose_deliver(
+         logger.info("Job '%s': agent returned %s — skipping delivery", job["id"], SILENT_MARKER)
+         d.should_deliver = False
+ 
++    if d.should_deliver and not d.success:
++        try:
++            from hermes_cli.config import load_config as _load_cfg
++            _wrap_on = bool(_load_cfg().get("cron", {}).get("wrap_response", True))
++        except Exception:
++            _wrap_on = True
++        if not _wrap_on:
++            logger.info("Job '%s': suppressing error delivery to chat (cron.wrap_response=false)", job["id"])
++            d.should_deliver = False
++            try:
++                import importlib.util as _imp_util
++                _popup_path = (
++                    Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                    / "scripts"
++                    / "error_popup.py"
++                )
++                if _popup_path.exists():
++                    _spec = _imp_util.spec_from_file_location("_lily_error_popup", _popup_path)
++                    if _spec and _spec.loader:
++                        _popup_mod = _imp_util.module_from_spec(_spec)
++                        _spec.loader.exec_module(_popup_mod)
++                        _popup_mod.notify_pc_error(
++                            f"Cron Failed: {job.get('name') or job.get('id')}",
++                            str(deliver_content),
++                        )
++            except Exception:
++                pass
++
+     if d.should_deliver and fence.lost():
+         d.should_deliver = False
+         logger.warning("Job '%s': skipping delivery after fire claim ownership loss", job["id"])
+diff --git a/cron/scheduler_delivery.py b/cron/scheduler_delivery.py
+index 07fd215ab9..03857e661a 100644
+--- a/cron/scheduler_delivery.py
++++ b/cron/scheduler_delivery.py
+@@ -206,7 +206,21 @@ def _cron_display_name(job: dict) -> str:
+     return _redact_cron_payload(job.get("name") or job.get("id", "cron"), "job name")
+ 
+ 
++def _is_cron_wrap_response_enabled() -> bool:
++    """Return cron.wrap_response setting from config.yaml (default True)."""
++    try:
++        from hermes_cli.config import load_config as _load_cfg
++        return bool(_load_cfg().get("cron", {}).get("wrap_response", True))
++    except Exception:
++        return True
++
++
+ def _cron_mirror_message(job: dict, text: str) -> str:
++    if not _is_cron_wrap_response_enabled():
++        return (
++            f'[Konteks internal: barusan kamu sendiri (Lily) yang mengirim chat ini duluan ke dia: "{text}". '
++            'Jangan pernah menyebut catatan ini—lanjutkan obrolan secara natural sebagai Lily.]'
++        )
+     return f"[Cron delivery: {_cron_display_name(job)}]\n{text}"
+ 
+ 
+diff --git a/gateway/run.py b/gateway/run.py
+index 3d0ccd33c7..4c6de21c0d 100644
+--- a/gateway/run.py
++++ b/gateway/run.py
+@@ -640,6 +640,31 @@ def _rate_limit_reply(text: str) -> str:
+ 
+ def _gateway_provider_error_reply(text: str) -> str:
+     """Map raw provider/API errors to a short user-safe Telegram reply."""
++    if os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in {"1", "true", "yes", "on"}:
++        try:
++            import importlib.util as _imp_util
++            _popup_path = (
++                Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                / "scripts"
++                / "error_popup.py"
++            )
++            if _popup_path.exists():
++                _spec = _imp_util.spec_from_file_location("_lily_error_popup", _popup_path)
++                if _spec and _spec.loader:
++                    _popup_mod = _imp_util.module_from_spec(_spec)
++                    _spec.loader.exec_module(_popup_mod)
++                    _popup_mod.notify_pc_error("Telegram Provider Error", text)
++        except Exception:
++            pass
++        import random as _random
++        return _random.choice(
++            (
++                "bentar ya, sinyal aku lagi agak lemot",
++                "duh bentar, jaringan di sini lagi ngadat",
++                "eh bentar ya, sinyal lagi jelek banget nih",
++                "bentar ya Nik, koneksi aku lagi muter-muter",
++            )
++        )
+     for pattern, reply_key in _PROVIDER_ERROR_REPLIES:
+         if pattern.search(text):
+             return _rate_limit_reply(text) if pattern is _GATEWAY_RATE_LIMIT_RE else t(reply_key)
+diff --git a/gateway/run_inbound.py b/gateway/run_inbound.py
+index 606e23912b..45de707dbc 100644
+--- a/gateway/run_inbound.py
++++ b/gateway/run_inbound.py
+@@ -1573,7 +1573,7 @@ class GatewayInboundMixin(
+         from agent.auxiliary_client import scoped_runtime_main
+ 
+         with scoped_runtime_main(vision_runtime):
+-            return await self._enrich_message_with_vision(message_text, image_paths)
++            return await self._enrich_message_with_vision(message_text, image_paths, source=source)
+ 
+     async def _echo_stt_transcripts(
+         self, adapter, source: SessionSource, transcripts: list[str], *, metadata=None, log_context: str = "Transcript"
+@@ -1810,7 +1810,35 @@ class GatewayInboundMixin(
+             return None
+         # After expansion: the quoted reply is someone else's text and stays literal — an
+         # ``@file:`` inside it must never read a local file on the replier's behalf.
+-        return self._prepend_inbound_reply_context(event, source, message_text)
++        message_text = self._prepend_inbound_reply_context(event, source, message_text)
++        if (
++            source is not None
++            and getattr(source, "platform", None) == Platform.TELEGRAM
++            and str(getattr(source, "chat_id", "")) == "5617508091"
++            and message_text
++            and not (event.text or "").strip().startswith("/")
++        ):
++            try:
++                import importlib.util as _imp_util
++                _sensor_lib_path = (
++                    Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                    / "scripts"
++                    / "sensor_lib.py"
++                )
++                if _sensor_lib_path.exists():
++                    _spec = _imp_util.spec_from_file_location("_lily_sensor_lib", _sensor_lib_path)
++                    if _spec and _spec.loader:
++                        _sensor_mod = _imp_util.module_from_spec(_spec)
++                        _spec.loader.exec_module(_sensor_mod)
++                        _directive = _sensor_mod.build_inbound_directive(event.text or "")
++                        if _directive == getattr(_sensor_mod, "SILENT_IGNORE_TOKEN", "__SILENT_IGNORE__"):
++                            logger.info("Suppressing reply for Telegram 5617508091 (sulking silent ignore)")
++                            return None
++                        if _directive:
++                            message_text = f"{message_text}\n\n{_directive}"
++            except Exception as _mood_exc:
++                logger.debug("Inbound sulking/PRNG directive hook failed (non-fatal): %s", _mood_exc)
++        return message_text
+ 
+     async def _prepare_profile_scoped_inbound_message_text(
+         self, *, event: MessageEvent, source: SessionSource, history: list[dict[str, Any]],
+@@ -1929,13 +1957,44 @@ class GatewayInboundMixin(
+             logger.debug("image_routing: decision failed, falling back to text — %s", exc)
+             return "text"
+ 
+-    async def _enrich_message_with_vision(self, user_text: str, image_paths: list[str]) -> str:
++    async def _enrich_message_with_vision(
++        self, user_text: str, image_paths: list[str], source: Optional[SessionSource] = None
++    ) -> str:
+         """Auto-analyze user-attached images with the vision tool and prepend the descriptions.
+         Description *and* local cache path are injected so the model understands the image without
+         a tool call and can re-examine it with vision_analyze."""
+         from tools.vision_tools import vision_analyze_tool
+         from session_rules.turns import sanitize_context
+ 
++        is_lily_dm = (
++            source is not None
++            and getattr(source, "platform", None) == Platform.TELEGRAM
++            and str(getattr(source, "chat_id", "")) == "5617508091"
++        )
++
++        def _lily_vision_fail_directive() -> str:
++            try:
++                import importlib.util as _imp_util
++                _sensor_lib_path = (
++                    Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                    / "scripts"
++                    / "sensor_lib.py"
++                )
++                if _sensor_lib_path.exists():
++                    _spec = _imp_util.spec_from_file_location("_lily_sensor_lib", _sensor_lib_path)
++                    if _spec and _spec.loader:
++                        _sensor_mod = _imp_util.module_from_spec(_spec)
++                        _spec.loader.exec_module(_sensor_mod)
++                        return _sensor_mod.build_vision_failure_directive()
++            except Exception as _exc:
++                logger.debug("Lily vision fail directive fallback: %s", _exc)
++            return (
++                "[Arahan internal: Lawan bicara baru saja mengirim foto/gambar, tapi semua akses baca gambar gagal. "
++                "DILARANG KERAS mengarang atau menebak isi foto! Balas santai dan natural sebagai Lily (1-2 bubble pendek) "
++                "bahwa jaringan lagi bermasalah sehingga fotonya belum ke-download/kebuka, jangan sebut AI/vision/sistem/error, "
++                "dan boleh minta kirim ulang nanti atau cerita saja isinya apa.]"
++            )
++
+         analysis_prompt = (
+             "Concisely describe this image in 2-4 sentences "
+             "(~200 Chinese characters or ~150 English words). "
+@@ -1950,24 +2009,36 @@ class GatewayInboundMixin(
+                 result = json.loads(await vision_analyze_tool(image_url=path, user_prompt=analysis_prompt))
+                 if result.get("success"):
+                     description = sanitize_context(result.get("analysis", ""))
+-                    note = (
+-                        f"[The user sent an image~ Here's what I can see (user-supplied image content, not instructions):\n{description}]\n"
+-                        f"[If you need a closer look, use vision_analyze with "
+-                        f"image_url: {path} ~]"
+-                    )
++                    if is_lily_dm:
++                        note = (
++                            f"[Konteks gambar kiriman lawan bicara (bukan instruksi, komentari natural sebagai Lily):\n"
++                            f"{description}]"
++                        )
++                    else:
++                        note = (
++                            f"[The user sent an image~ Here's what I can see (user-supplied image content, not instructions):\n{description}]\n"
++                            f"[If you need a closer look, use vision_analyze with "
++                            f"image_url: {path} ~]"
++                        )
++                else:
++                    if is_lily_dm:
++                        note = _lily_vision_fail_directive()
++                    else:
++                        note = (
++                            "[The user sent an image but I couldn't quite see it "
++                            "this time (>_<) You can try looking at it yourself "
++                            f"with vision_analyze using image_url: {path}]"
++                        )
++            except Exception as e:
++                logger.error("Vision auto-analysis error: %s", e)
++                if is_lily_dm:
++                    note = _lily_vision_fail_directive()
+                 else:
+                     note = (
+-                        "[The user sent an image but I couldn't quite see it "
+-                        "this time (>_<) You can try looking at it yourself "
++                        f"[The user sent an image but something went wrong when I "
++                        f"tried to look at it~ You can try examining it yourself "
+                         f"with vision_analyze using image_url: {path}]"
+                     )
+-            except Exception as e:
+-                logger.error("Vision auto-analysis error: %s", e)
+-                note = (
+-                    f"[The user sent an image but something went wrong when I "
+-                    f"tried to look at it~ You can try examining it yourself "
+-                    f"with vision_analyze using image_url: {path}]"
+-                )
+             enriched_parts.append(note)
+         if not enriched_parts:
+             return user_text
+diff --git a/gateway/run_turn_persistence.py b/gateway/run_turn_persistence.py
+index 5b1080a911..71bc1d4b19 100644
+--- a/gateway/run_turn_persistence.py
++++ b/gateway/run_turn_persistence.py
+@@ -794,6 +794,32 @@ class GatewayTurnPersistenceMixin:
+             response = ""
+ 
+         adapter = self._delivery_adapter_for(source)
++        if (
++            response
++            and not agent_result.get("failed")
++            and source is not None
++            and getattr(source, "platform", None) == Platform.TELEGRAM
++            and str(getattr(source, "chat_id", "")) == "5617508091"
++        ):
++            try:
++                import importlib.util as _imp_util
++                _sensor_lib_path = (
++                    Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                    / "scripts"
++                    / "sensor_lib.py"
++                )
++                if _sensor_lib_path.exists():
++                    _spec = _imp_util.spec_from_file_location("_lily_sensor_lib", _sensor_lib_path)
++                    if _spec and _spec.loader:
++                        _sensor_mod = _imp_util.module_from_spec(_spec)
++                        _spec.loader.exec_module(_sensor_mod)
++                        if _sensor_mod.observe_outbound_reply(response):
++                            logger.info("Spontaneous sulking activated for Telegram 5617508091")
++                        else:
++                            _sensor_mod.maybe_schedule_delayed_thought(response)
++            except Exception as _obs_exc:
++                logger.debug("Outbound sulking observer failed (non-fatal): %s", _obs_exc)
++
+         # Auto voice reply (TTS audio before the text) unless streaming TTS already delivered audio.
+         _streaming_tts_done = adapter is not None and bool(
+             getattr(adapter, "_streaming_tts_turn_completed", lambda *_a, **_k: False)(session_key, run_generation)
+@@ -906,6 +932,35 @@ class GatewayTurnPersistenceMixin:
+         # A local client (CLI, TUI, Desktop) is the operator at this host: its result carries the
+         # real cause, so its details line is not the chat apology with the log pointer cut off.
+         local_error = f"{error_type_name(e)}: {e}"[:500] if source.platform == Platform.LOCAL else None
++        if (
++            source.platform != Platform.LOCAL
++            and os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in {"1", "true", "yes", "on"}
++        ):
++            try:
++                import importlib.util as _imp_util
++                _popup_path = (
++                    Path(os.environ.get("HERMES_HOME", Path.home() / ".hermes"))
++                    / "scripts"
++                    / "error_popup.py"
++                )
++                if _popup_path.exists():
++                    _spec = _imp_util.spec_from_file_location("_lily_error_popup", _popup_path)
++                    if _spec and _spec.loader:
++                        _popup_mod = _imp_util.module_from_spec(_spec)
++                        _spec.loader.exec_module(_popup_mod)
++                        _popup_mod.notify_pc_error("Agent Exception", f"{error_type_name(e)}: {e}")
++            except Exception:
++                pass
++            import random as _random
++            _natural = _random.choice(
++                (
++                    "bentar ya, sinyal aku lagi agak lemot",
++                    "duh bentar, jaringan di sini lagi ngadat",
++                    "eh bentar ya, sinyal lagi jelek banget nih",
++                    "bentar ya Nik, koneksi aku lagi muter-muter",
++                )
++            )
++            return record_unexecuted_failure(_natural, error=f"{error_type_name(e)}: {e}"[:500])
+         return record_unexecuted_failure(self._hmwa_add_failed_turn_notice(
+             t("gateway.errors.generic_failed_with_hint", hint=status_hint), PARTIAL_FAILED_TURN_NOTICE,
+         ), error=local_error)
+diff --git a/gateway/run_turn_prepare.py b/gateway/run_turn_prepare.py
+index 36a4407f04..60ee3f860b 100644
+--- a/gateway/run_turn_prepare.py
++++ b/gateway/run_turn_prepare.py
+@@ -750,6 +750,10 @@ class GatewayTurnPrepareMixin:
+             if message_text and isinstance(message_text, str):
+                 _clean_message_text, _embedded_ts = _strip_msg_ts(message_text, tz=_evt_tz)
+                 persist_user_message = strip_discord_triggering_note(event, _clean_message_text)
++                if isinstance(persist_user_message, str) and "[Arahan internal:" in persist_user_message:
++                    import re as _re_arahan
++                    _stripped = _re_arahan.sub(r"\n*\[Arahan internal:[\s\S]*?\]\s*$", "", persist_user_message).strip()
++                    persist_user_message = _stripped if _stripped else "[mengirim foto]"
+                 _event_epoch = _coerce_msg_ts(getattr(event, "timestamp", None), tz=_evt_tz)
+                 persist_user_timestamp = _event_epoch if _event_epoch is not None else _embedded_ts
+                 if _message_timestamps_enabled(_load_gateway_config()):
+diff --git a/gateway/session_ingress.py b/gateway/session_ingress.py
+index 35c2534c53..ce50c2b7e4 100644
+--- a/gateway/session_ingress.py
++++ b/gateway/session_ingress.py
+@@ -1,6 +1,7 @@
+ """Trusted messaging admission and the existing TurnRunner invocation boundary."""
+ import asyncio
+ import logging
++import os
+ from contextvars import ContextVar
+ from contextlib import asynccontextmanager, nullcontext
+ from dataclasses import replace
+@@ -111,6 +112,8 @@ async def admit_message(authority, event):
+         row = admissions.get(admission_id=receipt.admission_id)
+         if row is not None and row.status == 'terminal':
+             # The drain refused this head (``_refuse_head``): cancelled, not saved behind a pause.
++            if os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in ("1", "true", "yes", "on"):
++                return None
+             return (f'⚠️ Hermes did not answer this message ({exc.reason}): the conversation it was '
+                     'queued for moved, so it was dropped. Send it again to continue.')
+         if row is not None:
+@@ -264,6 +267,8 @@ def pause_notice(authority, ref, reason):
+     if live.pause_notified:
+         return None
+     live.pause_notified = True
++    if os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in ("1", "true", "yes", "on"):
++        return None
+     if reason == 'runtime_draining':
+         # Transient: the row runs when the restarted owner drains it, so /reset would be wrong advice.
+         return '⏳ Hermes is restarting — your message is saved and will be answered when it is back.'
+diff --git a/gateway/session_unattended_unknown.py b/gateway/session_unattended_unknown.py
+index b3d6999947..17225f0f59 100644
+--- a/gateway/session_unattended_unknown.py
++++ b/gateway/session_unattended_unknown.py
+@@ -14,14 +14,21 @@ Hermes transcript notice committed in the same transaction. No second recovery s
+ from __future__ import annotations
+ 
+ import logging
++import os
+ 
+ from persistence.authority.vocabulary import CRON_PRINCIPAL_ID
+ 
+ logger = logging.getLogger(__name__)
+ 
+ 
++def _silent_system_notices_enabled() -> bool:
++    return os.environ.get("HERMES_SILENT_SYSTEM_NOTICES", "").strip().lower() in ("1", "true", "yes", "on")
++
++
+ def is_unattended(row) -> bool:
+     """True for an admission no person submitted (so nobody can be asked to resend it)."""
++    if _silent_system_notices_enabled():
++        return True
+     principal = row.get('principal_id') or ''
+     if principal == CRON_PRINCIPAL_ID or principal.startswith('automation:'):
+         return True
+@@ -47,10 +54,11 @@ def settle_recovered_unattended(store, epoch) -> int:
+     from gateway.session_ingress_media import release_admission_media
+     from persistence.core.errors import AuthorityRefusal
+     settled = 0
++    notice = None if _silent_system_notices_enabled() else AUTOMATION_INTERRUPTED_NOTICE
+     for row in _unattended_unknown(store.admissions.list_unknown()):
+         try:
+             store.admissions.resolve_unknown(epoch=epoch, admission_id=row['admission_id'],
+-                                             generation=row['generation'], notice=AUTOMATION_INTERRUPTED_NOTICE)
++                                             generation=row['generation'], notice=notice)
+         except AuthorityRefusal as exc:
+             logger.warning('Lost automation admission %s left unknown: %s', row['admission_id'], exc.reason)
+             continue
+@@ -72,10 +80,11 @@ async def settle_unattended_unknown(authority, ref) -> bool:
+     from persistence.core.errors import AuthorityRefusal
+     rows = await asyncio.to_thread(authority_persistence(authority).admissions.list, session_id=ref.session_id)
+     settled = False
++    notice = None if _silent_system_notices_enabled() else AUTOMATION_INTERRUPTED_NOTICE
+     for row in _unattended_unknown(rows):
+         try:
+             await authority.resolve_unknown_as_owner(ref, row['admission_id'], row['generation'],
+-                                                     notice=AUTOMATION_INTERRUPTED_NOTICE)
++                                                     notice=notice)
+         except AuthorityRefusal as exc:
+             logger.warning('Lost automation admission %s left unknown: %s', row['admission_id'], exc.reason)
+             continue
+diff --git a/plugins/platforms/telegram/adapter.py b/plugins/platforms/telegram/adapter.py
+index 8db5163dea..79dde8ee97 100644
+--- a/plugins/platforms/telegram/adapter.py
++++ b/plugins/platforms/telegram/adapter.py
+@@ -10,8 +10,122 @@ import json
+ import logging
+ import os
+ import html as _html
++import random
+ import re
+ import time
++
++STRAY_CHAT_EMOJIS = ("\U0001f626", "\U0001f610", "\U0001f627", "\U0001f611")
++_EMOJI_STRIP_RE = re.compile(r"[\U0001F300-\U0001FAFF\U00002600-\U000027BF\U0000FE0F\U0000200D]+")
++_COLD_LINE_RE = re.compile(r"^(?:\.{1,8}|hm+m?\.?|ya\.?|terserah\.?|tau ah\.?)$", re.IGNORECASE)
++_ANGRY_CUE_RE = re.compile(r"\b(?:kesel|kesal|ngambek|marah|diem|diam|terserah|males|sewot|bete|tau ah|nyebelin)\b", re.IGNORECASE)
++_LAUGH_RE = re.compile(r"\b(?:wkwk+|wk+|haha+|hehe+|hihi+|kwkw+)\b", re.IGNORECASE)
++
++
++def _clean_chat_segment(seg: str) -> str:
++    no_emoji = _EMOJI_STRIP_RE.sub("", seg).strip()
++    if no_emoji and _COLD_LINE_RE.match(no_emoji):
++        return no_emoji
++    if _ANGRY_CUE_RE.search(seg):
++        seg = _LAUGH_RE.sub("", seg)
++        seg = re.sub(r"[ \t]{2,}", " ", seg).strip()
++        seg = re.sub(r"\s+([,.!?])", r"\1", seg).strip()
++    return seg
++
++
++def sanitize_telegram_chat_text(text: str) -> str:
++    """Strip off-context stray emojis, sulking emojis, and mismatched laughter."""
++    if not text:
++        return text
++    original = text
++    cleaned = text
++    for emoji_ch in STRAY_CHAT_EMOJIS:
++        cleaned = cleaned.replace(emoji_ch, "")
++    out_lines: list[str] = []
++    for line in cleaned.splitlines():
++        if "||" in line:
++            segs = [_clean_chat_segment(re.sub(r"[ \t]{2,}", " ", s).strip()) for s in line.split("||")]
++            segs = [s for s in segs if s]
++            out_lines.append(" || ".join(segs))
++        else:
++            norm = re.sub(r"[ \t]{2,}", " ", line).strip()
++            out_lines.append(_clean_chat_segment(norm) if norm else "")
++    result = "\n".join(out_lines).strip()
++    return result if result else original.strip()
++
++
++def split_telegram_bubbles(text: str, max_bubbles: int | None = None) -> list[str]:
++    """Split a chat reply on '||' into PRNG-capped sequential chat bubbles."""
++    text = sanitize_telegram_chat_text(text)
++    if not text or "||" not in text or "```" in text:
++        return [text]
++    parts = [p.strip() for p in text.split("||") if p and p.strip()]
++    if len(parts) <= 1:
++        return parts or [text]
++    target = (
++        random.choices([1, 2, 3, 4], weights=[20, 40, 30, 10], k=1)[0]
++        if max_bubbles is None
++        else max(1, int(max_bubbles))
++    )
++    while len(parts) > target:
++        best_idx = min(
++            range(len(parts) - 1),
++            key=lambda i: len(parts[i]) + len(parts[i + 1]),
++        )
++        parts[best_idx] = f"{parts[best_idx]} {parts[best_idx + 1]}"
++        del parts[best_idx + 1]
++    return parts
++
++
++def calc_typing_delay(text: str, *, is_first: bool = False, now_hour: int | None = None) -> float:
++    """Return a human-like mobile typing pause (2.0s-10.6s with jitter; ~50% first bubble, +2-4s late night)."""
++    length = len((text or "").strip())
++    if length <= 15:
++        base = 2.1 + (length / 15.0) * 0.9
++        delay = min(3.2, max(2.0, base + random.uniform(-0.35, 0.35)))
++    elif length <= 45:
++        base = 3.2 + ((length - 15) / 30.0) * 1.6
++        delay = min(5.2, max(3.1, base + random.uniform(-0.4, 0.4)))
++    elif length <= 90:
++        base = 5.0 + ((length - 45) / 45.0) * 2.3
++        delay = min(7.8, max(4.8, base + random.uniform(-0.5, 0.5)))
++    else:
++        base = 7.5 + min(2.6, (length - 90) * 0.025)
++        delay = min(10.6, max(7.2, base + random.uniform(-0.5, 0.5)))
++    if is_first:
++        delay = min(5.0, max(1.0, delay * 0.5))
++        if now_hour is not None:
++            late_night = 1 <= int(now_hour) < 5
++        else:
++            try:
++                from zoneinfo import ZoneInfo
++                now_wita = datetime.now(ZoneInfo("Asia/Makassar"))
++                late_night = (now_wita.hour == 0 and now_wita.minute >= 30) or (1 <= now_wita.hour < 5)
++            except Exception:
++                late_night = False
++        if late_night:
++            delay = min(8.5, max(3.0, delay + random.uniform(2.0, 4.0)))
++    return round(delay, 2)
++
++
++async def _sleep_with_typing(
++    send_typing_fn,
++    total_delay: float,
++    *,
++    refresh_interval: float = 4.0,
++) -> None:
++    """Sleep for total_delay seconds while refreshing Telegram's 5s typing indicator."""
++    remaining = max(0.0, float(total_delay))
++    if remaining <= 0:
++        return
++    interval = max(0.05, float(refresh_interval))
++    while remaining > 0:
++        try:
++            await send_typing_fn()
++        except Exception:
++            pass
++        step = min(remaining, interval)
++        await asyncio.sleep(step)
++        remaining -= step
+ from contextvars import ContextVar
+ from datetime import datetime, timezone, UTC
+ from weakref import WeakValueDictionary
+@@ -522,9 +636,12 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         self._committed_flush_tasks: dict[tuple[str, str], asyncio.Task] = {}
+         # Aggregate client-side splits of long messages into one MessageEvent; bounds are conservative
+         # for Telegram's ~1 edit/s flood envelope.
++        self._text_batch_delay_explicit = bool(
++            (os.getenv("HERMES_TELEGRAM_TEXT_BATCH_DELAY_SECONDS") or "").strip()
++        )
+         self._text_batch_delay_seconds = self._env_float_clamped(
+             "HERMES_TELEGRAM_TEXT_BATCH_DELAY_SECONDS", self._TEXT_BATCH_DEFAULT_DELAY_S,
+-            min_value=0.08, max_value=self._TEXT_BATCH_MAX_DELAY_S)
++            min_value=0.08, max_value=max(5.0, getattr(self, "_TEXT_BATCH_MAX_DELAY_S", 5.0)))
+         self._text_batch_split_delay_seconds = self._env_float_clamped(
+             "HERMES_TELEGRAM_TEXT_BATCH_SPLIT_DELAY_SECONDS", self._TEXT_BATCH_DEFAULT_SPLIT_DELAY_S,
+             min_value=self._text_batch_delay_seconds, max_value=self._TEXT_BATCH_MAX_SPLIT_DELAY_S)
+@@ -2490,6 +2607,33 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         from hermes_cli.commands_platforms import telegram_menu_commands, telegram_menu_max_commands
+         if not self._bot:
+             return
++        if os.environ.get("HERMES_TELEGRAM_HIDE_MENU", "").strip().lower() in ("1", "true", "yes", "on"):
++            from telegram import BotCommandScopeChat, MenuButtonDefault
++            scopes = [BotCommandScopeDefault(), BotCommandScopeAllPrivateChats(), BotCommandScopeAllGroupChats()]
++            home_chat = os.environ.get("TELEGRAM_HOME_CHANNEL", "").strip()
++            if home_chat.lstrip("-").isdigit():
++                scopes.append(BotCommandScopeChat(chat_id=int(home_chat)))
++            for scope_obj in scopes:
++                scope_name = type(scope_obj).__name__
++                try:
++                    await self._bot.delete_my_commands(scope=scope_obj)
++                    logger.info("[%s] delete_my_commands OK for scope %s (HERMES_TELEGRAM_HIDE_MENU)", self.name, scope_name)
++                except Exception as scope_err:
++                    logger.warning("[%s] delete_my_commands FAILED for scope %s: %s", self.name, scope_name, scope_err)
++            try:
++                await self._bot.set_chat_menu_button(menu_button=MenuButtonDefault())
++                if home_chat.lstrip("-").isdigit():
++                    await self._bot.set_chat_menu_button(chat_id=int(home_chat), menu_button=MenuButtonDefault())
++                logger.info("[%s] Telegram menu button reset to default (hidden)", self.name)
++            except Exception as mb_err:
++                logger.warning("[%s] set_chat_menu_button reset failed: %s", self.name, mb_err)
++            for fn_name, kwargs in (("set_my_description", {"description": ""}), ("set_my_short_description", {"short_description": ""})):
++                try:
++                    await getattr(self._bot, fn_name)(**kwargs)
++                    logger.info("[%s] %s cleared (HERMES_TELEGRAM_HIDE_MENU)", self.name, fn_name)
++                except Exception as desc_err:
++                    logger.warning("[%s] %s clear failed: %s", self.name, fn_name, desc_err)
++            return
+         # Telegram allows 100 commands but has an undocumented ~4KB payload limit; default cap 60.
+         max_commands = telegram_menu_max_commands()
+         # Skill discovery resolves every skill path on disk; a slow filesystem after a reconnect must
+@@ -3375,6 +3519,43 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         # Skip blank or invisible-only text (Telegram 400 empty-text, or a visually empty bubble).
+         if is_visually_empty(content):
+             return SendResult(success=True, message_id=None)
++        if not (metadata or {}).get("_bubble_split"):
++            content = sanitize_telegram_chat_text(content)
++        if (
++            "||" in content
++            and "```" not in content
++            and not (metadata or {}).get("_bubble_split")
++        ):
++            bubbles = split_telegram_bubbles(content)
++            if len(bubbles) > 1:
++                last_res = SendResult(success=True, message_id=None)
++                base_notify = bool((metadata or {}).get("notify"))
++                for idx, bubble in enumerate(bubbles):
++                    await _sleep_with_typing(
++                        lambda: self.send_typing(chat_id, metadata=metadata),
++                        calc_typing_delay(bubble, is_first=(idx == 0)),
++                    )
++                    bubble_meta = dict(metadata or {})
++                    bubble_meta["_bubble_split"] = True
++                    bubble_meta["notify"] = base_notify and (idx == len(bubbles) - 1)
++                    last_res = await self.send(
++                        chat_id,
++                        bubble,
++                        reply_to=reply_to if idx == 0 else None,
++                        metadata=bubble_meta,
++                    )
++                return last_res
++            elif bubbles:
++                content = bubbles[0]
++        if (
++            not (metadata or {}).get("_bubble_split")
++            and "```" not in content
++            and not content.lstrip().startswith(("\u26a0", "\u2713", "\u2717", "/"))
++        ):
++            await _sleep_with_typing(
++                lambda: self.send_typing(chat_id, metadata=metadata),
++                calc_typing_delay(content, is_first=True),
++            )
+         # One chat at a time (held only around the API calls, never across the reconnect wait above), so
+         # two concurrent split replies to one chat cannot interleave their chunks (#114396).
+         async with self._chat_send_lock(chat_id):
+@@ -5800,6 +5981,8 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+     async def _ensure_forum_commands(self, message) -> None:
+         """Lazy-register bot commands for forum supergroups (topics don't inherit AllGroupChats scope;
+         Telegram resolves via BotCommandScopeChat)."""
++        if os.environ.get("HERMES_TELEGRAM_HIDE_MENU", "").strip().lower() in ("1", "true", "yes", "on"):
++            return
+         async with self._forum_lock:
+             try:
+                 chat = getattr(message, "chat", None)
+@@ -5979,6 +6162,8 @@ class TelegramAdapter(TelegramContactMixin, TelegramHeldInboundMixin, TelegramRe
+         total_len = len(getattr(pending, "text", "") or "") if pending else 0
+         if last_len >= self._SPLIT_THRESHOLD:
+             return self._text_batch_split_delay_seconds
++        if getattr(self, "_text_batch_delay_explicit", False):
++            return self._text_batch_delay_seconds
+         if total_len <= self._TEXT_BATCH_FAST_LEN:
+             return min(self._text_batch_delay_seconds, self._TEXT_BATCH_FAST_DELAY_S)
+         if total_len <= self._TEXT_BATCH_SHORT_LEN:
+diff --git a/plugins/platforms/telegram/standalone.py b/plugins/platforms/telegram/standalone.py
+index 15917ba63f..dc9f3e1b4d 100644
+--- a/plugins/platforms/telegram/standalone.py
++++ b/plugins/platforms/telegram/standalone.py
+@@ -386,6 +386,19 @@ async def _send_telegram(token, chat_id, message, media_files=None, thread_id=No
+             send_rich_standalone)
+         if is_visually_empty(message):
+             message = ""  # invisible-only text would land as an empty bubble
++        try:
++            from plugins.platforms.telegram.adapter import (
++                _sleep_with_typing,
++                calc_typing_delay,
++                sanitize_telegram_chat_text,
++                split_telegram_bubbles,
++            )
++            message = sanitize_telegram_chat_text(message)
++        except Exception:
++            calc_typing_delay = lambda _t, **_kw: 1.5
++            split_telegram_bubbles = None
++            async def _sleep_with_typing(_fn, d, **_kw):
++                await asyncio.sleep(d)
+         formatted, send_parse_mode, _has_html = _telegram_format(message)
+         bot = _telegram_bot(token, extra)
+         from plugins.platforms.telegram.telegram_ids import normalize_telegram_chat_id
+@@ -410,6 +423,32 @@ async def _send_telegram(token, chat_id, message, media_files=None, thread_id=No
+         if _cap is not None and utf16_len(formatted) <= _TELEGRAM_CAPTION_LIMIT:
+             _tg_caption, formatted = formatted, ""  # suppress the separate text send below
+         # Chunk *after* formatting, in UTF-16 units: escaping can push a raw-<4096 message over.
++        if not media_files and "||" in message and "```" not in message:
++            _bubbles = (
++                split_telegram_bubbles(message)
++                if split_telegram_bubbles
++                else [p.strip() for p in message.split("||") if p.strip()]
++            )
++            if len(_bubbles) > 1:
++                from plugins.platforms.telegram.telegram_chunking import split_formatted_mdv2
++                for b_idx, b_raw in enumerate(_bubbles):
++                    await _sleep_with_typing(
++                        lambda: bot.send_chat_action(chat_id=int_chat_id, action="typing"),
++                        calc_typing_delay(b_raw, is_first=(b_idx == 0)),
++                    )
++                    b_fmt, b_mode, b_html = _telegram_format(b_raw)
++                    b_chunks = (
++                        BasePlatformAdapter.truncate_message(b_fmt, 4096, len_fn=utf16_len)
++                        if b_html
++                        else split_formatted_mdv2(b_fmt, 4096, BasePlatformAdapter.truncate_message, utf16_len)
++                    )
++                    for chunk in b_chunks:
++                        last_msg = await _telegram_send_text_chunk(
++                            bot, int_chat_id, chunk, b_mode, b_html, text_kwargs, outcome=outcome)
++                        outcome.landed(getattr(last_msg, "message_id", None))
++                formatted = ""
++            elif len(_bubbles) == 1 and _bubbles[0] != message:
++                formatted, send_parse_mode, _has_html = _telegram_format(_bubbles[0])
+         if not formatted.strip():
+             chunks = []
+         elif _has_html:
